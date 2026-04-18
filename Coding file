@@ -1,0 +1,160 @@
+Broken Access Control
+1.
+app.get('/profile/:userId', (req, res) => {
+    User.findById(req.params.userId, (err, user) => {
+        if (err) return res.status(500).send(err);
+        res.json(user);
+    });
+});
+
+[FIXED]
+app.get('/profile/:userId', (req, res) => {
+    if (req.user.id !== req.params.userId) {
+        return res.status(403).send('Forbidden');
+    }
+
+    User.findById(req.params.userId, (err, user) => {
+        if (err) return res.status(500).send(err);
+        res.json(user);
+    });
+});
+
+2.
+@app.route('/account/<user_id>')
+def get_account(user_id):
+    user = db.query(User).filter_by(id=user_id).first()
+    return jsonify(user.to_dict())
+
+[FIXED]
+@app.route('/account/<user_id>')
+def get_account(user_id):
+    if str(current_user.id) != user_id:
+        return jsonify({'error': 'Forbidden'}), 403
+
+    user = db.query(User).filter_by(id=user_id).first()
+    return jsonify(user.to_dict())
+
+Cryptographic Failures
+3.
+public String hashPassword(String password) throws NoSuchAlgorithmException {
+    MessageDigest md = MessageDigest.getInstance("MD5");
+    md.update(password.getBytes());
+    byte[] digest = md.digest();
+    return DatatypeConverter.printHexBinary(digest);
+}
+
+[FIXED]
+import org.mindrot.jbcrypt.BCrypt;
+
+public String hashPassword(String password) {
+    return BCrypt.hashpw(password, BCrypt.gensalt());
+}
+
+4.
+import hashlib
+
+def hash_password(password):
+    return hashlib.sha1(password.encode()).hexdigest()
+
+[FIXED]
+import bcrypt
+
+def hash_password(password):
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt())
+
+Injection
+
+5.
+String username = request.getParameter("username");
+String query = "SELECT * FROM users WHERE username = '" + username + "'";
+Statement stmt = connection.createStatement();
+ResultSet rs = stmt.executeQuery(query);
+
+[FIXED]
+String query = "SELECT * FROM users WHERE username = ?";
+PreparedStatement stmt = connection.prepareStatement(query);
+stmt.setString(1, username);
+ResultSet rs = stmt.executeQuery();
+
+6. 
+app.get('/user', (req, res) => {
+    // Directly trusting query parameters can lead to NoSQL injection
+    db.collection('users').findOne({ username: req.query.username }, (err, user) => {
+        if (err) throw err;
+        res.json(user);
+    });
+});
+
+[FIXED]
+app.get('/user', (req, res) => {
+    const username = String(req.query.username);
+
+    db.collection('users').findOne({ username: username }, (err, user) => {
+        if (err) return res.status(500).send(err);
+        res.json(user);
+    });
+});
+
+Insecure Design
+7.
+@app.route('/reset-password', methods=['POST'])
+def reset_password():
+    email = request.form['email']
+    new_password = request.form['new_password']
+    user = User.query.filter_by(email=email).first()
+    user.password = new_password
+    db.session.commit()
+    return 'Password reset'
+
+[FIXED]
+@app.route('/reset-password', methods=['POST'])
+def reset_password():
+    email = request.form['email']
+    new_password = request.form['new_password']
+
+    user = User.query.filter_by(email=email).first()
+    if not user:
+        return 'User not found', 404
+
+    user.password = bcrypt.hashpw(new_password.encode(), bcrypt.gensalt())
+    db.session.commit()
+    return 'Password reset'
+
+Software and Data Integrity Failures
+8.
+<script src="https://cdn.example.com/lib.js"></script>
+Server-Side Request Forgery
+
+[FIXED]
+<script src="https://cdn.example.com/lib.js"
+        integrity="sha384-abc123..."
+        crossorigin="anonymous"></script>
+
+9.
+url = input("Enter URL: ")
+response = requests.get(url)
+print(response.text)
+
+[FIXED]
+import requests
+from urllib.parse import urlparse
+
+url = input("Enter URL: ")
+parsed = urlparse(url)
+
+if parsed.scheme not in ['http', 'https']:
+    raise Exception("Invalid URL")
+
+response = requests.get(url)
+print(response.text)
+
+Identification and Authentication Failures
+10.
+if (inputPassword.equals(user.getPassword())) { 
+    // Login success
+}
+
+[FIXED]
+if (BCrypt.checkpw(inputPassword, user.getPassword())) {
+    // Login success
+}
